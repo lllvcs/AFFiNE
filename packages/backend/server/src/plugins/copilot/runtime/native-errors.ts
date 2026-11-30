@@ -2,6 +2,7 @@ import { Logger } from '@nestjs/common';
 
 import {
   BadRequest,
+  CopilotPromptInvalid,
   CopilotQuotaExceeded,
   NetworkError,
 } from '../../../base/error/errors.gen';
@@ -85,6 +86,11 @@ function nativeErrorMessage(error: unknown) {
 
 export function mapNativeSemanticError(error: unknown): unknown {
   const message = nativeErrorMessage(error);
+  if (message === 'managed_target_unavailable') {
+    return new CopilotPromptInvalid(
+      'The selected AI model is unavailable. Choose an available model and try again.'
+    );
+  }
   if (
     message === 'access_unavailable' ||
     message?.startsWith('access_unavailable:')

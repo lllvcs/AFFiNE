@@ -8,7 +8,12 @@ mod runtime;
 mod types;
 mod worker;
 
-use generation::{ActiveGeneration, activate, cleanup_retired_generation, config_hash, ensure, fail, load_active};
+use generation::{
+  ActiveGeneration, activate, begin_generation_write, cleanup_retired_generation, config_hash, ensure, fail,
+  load_active,
+};
+#[cfg(test)]
+pub(super) use projection::project_current_doc;
 use projection::{ProjectionInput, project_document};
 use provider::{SearchChange, SearchProvider, projection_external_id};
 use query::{compile, compile_aggregate};
@@ -19,8 +24,9 @@ pub(super) use types::{RuntimeAggregateRequest, RuntimeSearchRequest};
 use worker::{reconcile_workspace, sweep_generation_orphans};
 
 use super::{
+  LegacyWorkspace, blocking, is_ordinary_workspace_doc, load_legacy_workspace_in, load_workspace_doc_states_in,
   permission::{AuthorizedSearchScope, DocReadScope, PermissionAuthorizer, PermissionTelemetry, SearchActor},
-  webpki_tls_config,
+  webpki_tls_config, workspace_lifecycle_active_in, workspace_lifecycle_completed,
 };
 
 const SCHEMA_FINGERPRINT: i32 = 1;
@@ -37,6 +43,12 @@ fn exact_token(value: &str) -> String {
     .iter()
     .map(|byte| format!("{byte:02x}"))
     .collect()
+}
+
+fn parse_offset_cursor(cursor: &str) -> Option<u64> {
+  serde_json::from_str::<serde_json::Value>(cursor)
+    .ok()
+    .and_then(|value| value.get("offset").and_then(serde_json::Value::as_u64))
 }
 
 fn provider_payload(payload: &serde_json::Value) -> serde_json::Value {

@@ -83,6 +83,7 @@ jobs:
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           BUILD_TYPE: ${{ inputs.build-type }}
+          RELEASE_ASSET_PREFIX: releases/${{ inputs.app-version }}/
           SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
           SENTRY_PROJECT: 'affine-web'
           SENTRY_RELEASE: ${{ inputs.app-version }}
@@ -92,6 +93,7 @@ jobs:
       - name: Upload web artifact
         uses: actions/upload-artifact@v4
         with:
+          overwrite: true
           name: web
           path: ./packages/frontend/apps/web/dist
           if-no-files-found: error
@@ -116,6 +118,7 @@ jobs:
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           BUILD_TYPE: ${{ inputs.build-type }}
+          RELEASE_ASSET_PREFIX: releases/${{ inputs.app-version }}/
           SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
           SENTRY_PROJECT: 'affine-admin'
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
@@ -124,6 +127,7 @@ jobs:
       - name: Upload admin artifact
         uses: actions/upload-artifact@v4
         with:
+          overwrite: true
           name: admin
           path: ./packages/frontend/admin/dist
           if-no-files-found: error
@@ -148,6 +152,7 @@ jobs:
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           BUILD_TYPE: ${{ inputs.build-type }}
+          RELEASE_ASSET_PREFIX: releases/${{ inputs.app-version }}/
           SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
           SENTRY_PROJECT: 'affine-mobile'
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
@@ -156,6 +161,7 @@ jobs:
       - name: Upload mobile artifact
         uses: actions/upload-artifact@v4
         with:
+          overwrite: true
           name: mobile
           path: ./packages/frontend/apps/mobile/dist
           if-no-files-found: error
@@ -237,6 +243,7 @@ jobs:
       - name: Upload ${{ matrix.targets.file }}
         uses: actions/upload-artifact@v4
         with:
+          overwrite: true
           name: server-native-${{ matrix.targets.file }}
           path: ./packages/backend/native/${{ matrix.targets.file }}
           if-no-files-found: error
@@ -270,6 +277,7 @@ jobs:
       - name: Upload server dist
         uses: actions/upload-artifact@v4
         with:
+          overwrite: true
           name: server-dist
           path: ./packages/backend/server/dist
           if-no-files-found: error
@@ -461,6 +469,7 @@ jobs:
         # the most recent build produced.
         uses: actions/upload-artifact@v4
         with:
+          overwrite: true
           name: image-meta
           path: ./image-meta
           if-no-files-found: error

@@ -1236,6 +1236,70 @@ export function useAFFiNEI18N(): {
       */
     ["com.affine.appearanceSettings.menubar.windowBehavior.startMinimized.description"](): string;
     /**
+      * `Open Journal`
+      */
+    ["com.affine.tray.open-journal"](): string;
+    /**
+      * `New Page`
+      */
+    ["com.affine.tray.new-page"](): string;
+    /**
+      * `New Edgeless`
+      */
+    ["com.affine.tray.new-edgeless"](): string;
+    /**
+      * `Meetings are disabled`
+      */
+    ["com.affine.tray.meetings-disabled"](): string;
+    /**
+      * `Required permissions not granted`
+      */
+    ["com.affine.tray.meetings-permissions-missing"](): string;
+    /**
+      * `Start Recording Meeting`
+      */
+    ["com.affine.tray.start-recording"](): string;
+    /**
+      * `System audio (all audio will be recorded)`
+      */
+    ["com.affine.tray.record-system-audio"](): string;
+    /**
+      * `Recording`
+      */
+    ["com.affine.tray.recording"](): string;
+    /**
+      * `Recording ({{appName}})`
+      */
+    ["com.affine.tray.recording-app"](options: {
+        readonly appName: string;
+    }): string;
+    /**
+      * `Stop`
+      */
+    ["com.affine.tray.stop-recording"](): string;
+    /**
+      * `Meetings Settings...`
+      */
+    ["com.affine.tray.meetings-settings"](): string;
+    /**
+      * `Open AFFiNE`
+      */
+    ["com.affine.tray.open-affine"](): string;
+    /**
+      * `Menubar settings...`
+      */
+    ["com.affine.tray.menubar-settings"](): string;
+    /**
+      * `About {{appName}}`
+      */
+    ["com.affine.tray.about"](options: {
+        readonly appName: string;
+    }): string;
+    /**
+      * `Quit AFFiNE Completely...`
+      */
+    ["com.affine.tray.quit"](): string;
+    /**
       * `Theme`
       */
     ["com.affine.appearanceSettings.theme.title"](): string;
@@ -1547,6 +1611,10 @@ export function useAFFiNEI18N(): {
       * `Unable to connect to the server.`
       */
     ["com.affine.auth.sign.add-selfhosted.error"](): string;
+    /**
+      * `This app only connects to servers on your local network over http. Use an https:// address, or the server's local IP address or .local name.`
+      */
+    ["com.affine.auth.sign.add-selfhosted.public-http"](): string;
     /**
       * `Privacy policy`
       */
@@ -2474,6 +2542,14 @@ export function useAFFiNEI18N(): {
       */
     ["com.affine.header.mode-switch.edgeless"](): string;
     /**
+      * `Read only`
+      */
+    ["com.affine.header.readonly-toggle.read-only"](): string;
+    /**
+      * `Editing`
+      */
+    ["com.affine.header.readonly-toggle.editing"](): string;
+    /**
       * `Add tag`
       */
     ["com.affine.header.option.add-tag"](): string;
@@ -2739,6 +2815,14 @@ export function useAFFiNEI18N(): {
       * `Import completed`
       */
     ["com.affine.import.status.success.title"](): string;
+    /**
+      * `Some items were skipped or only partly imported:`
+      */
+    ["com.affine.import.status.warning.message"](): string;
+    /**
+      * `Import completed with warnings`
+      */
+    ["com.affine.import.status.warning.title"](): string;
     /**
       * `Cancel`
       */
@@ -3987,6 +4071,46 @@ export function useAFFiNEI18N(): {
       */
     ["com.affine.payment.billing-setting.subtitle"](): string;
     /**
+      * `{{planName}} billing conflict`
+      */
+    ["com.affine.payment.billing-setting.subscription-conflict"](options: {
+        readonly planName: string;
+    }): string;
+    /**
+      * `More than one billing channel recorded a purchase for this plan. Check your purchases with each provider.`
+      */
+    ["com.affine.payment.billing-setting.subscription-conflict.description"](): string;
+    /**
+      * `Billed monthly`
+      */
+    ["com.affine.payment.billing-setting.subscription-billing.monthly"](): string;
+    /**
+      * `Billed yearly`
+      */
+    ["com.affine.payment.billing-setting.subscription-billing.yearly"](): string;
+    /**
+      * `Couldn’t load subscriptions`
+      */
+    ["com.affine.payment.billing-setting.load-failed"](): string;
+    /**
+      * `Couldn’t refresh subscriptions. Showing the last loaded subscriptions.`
+      */
+    ["com.affine.payment.billing-setting.refresh-failed"](): string;
+    /**
+      * `Retry`
+      */
+    ["com.affine.payment.billing-setting.retry"](): string;
+    /**
+      * `Manage {{planName}} billing`
+      */
+    ["com.affine.payment.billing-setting.subscription-manageable"](options: {
+        readonly planName: string;
+    }): string;
+    /**
+      * `Plan access is currently inactive. Review billing and renewal with the provider.`
+      */
+    ["com.affine.payment.billing-setting.subscription-manageable.description"](): string;
+    /**
       * `Billing`
       */
     ["com.affine.payment.billing-setting.title"](): string;
@@ -4666,6 +4790,18 @@ export function useAFFiNEI18N(): {
       * `Are you sure?`
       */
     ["com.affine.payment.modal.downgrade.title"](): string;
+    /**
+      * `End checkout`
+      */
+    ["com.affine.payment.modal.end-checkout.confirm"](): string;
+    /**
+      * `End your open Stripe checkout before starting a new one for this plan.`
+      */
+    ["com.affine.payment.modal.end-checkout.description"](): string;
+    /**
+      * `End the previous checkout?`
+      */
+    ["com.affine.payment.modal.end-checkout.title"](): string;
     /**
       * `Cancel`
       */
@@ -8959,6 +9095,10 @@ export function useAFFiNEI18N(): {
       */
     ["com.affine.settings.workspace.storage.unused-blobs.delete.warning"](): string;
     /**
+      * `Some blob files could not be deleted. Failed items remain selected.`
+      */
+    ["com.affine.settings.workspace.storage.unused-blobs.delete.failed"](): string;
+    /**
       * `Join Failed`
       */
     ["com.affine.fail-to-join-workspace.title"](): string;
@@ -10103,6 +10243,22 @@ export function useAFFiNEI18N(): {
         docId: string;
     }>): string;
     /**
+      * `The document update is invalid.`
+      */
+    ["error.DOC_UPDATE_INVALID"](): string;
+    /**
+      * `The document update exceeds the size limit.`
+      */
+    ["error.DOC_UPDATE_TOO_LARGE"](): string;
+    /**
+      * `Workspace synchronization is temporarily unavailable.`
+      */
+    ["error.WORKSPACE_SYNC_UNAVAILABLE"](): string;
+    /**
+      * `Document validation is temporarily unavailable.`
+      */
+    ["error.DOC_VALIDATION_UNAVAILABLE"](): string;
+    /**
       * `Doc {{docId}} under Space {{spaceId}} is blocked from updating.`
       */
     ["error.DOC_UPDATE_BLOCKED"](options: Readonly<{
@@ -10220,6 +10376,14 @@ export function useAFFiNEI18N(): {
       * `Failed to create checkout session.`
       */
     ["error.FAILED_TO_CHECKOUT"](): string;
+    /**
+      * `A purchase for this plan is still in progress.`
+      */
+    ["error.PURCHASE_IN_PROGRESS"](): string;
+    /**
+      * `This plan has a purchase that needs verification. Review your subscriptions before trying again.`
+      */
+    ["error.PURCHASE_NEEDS_VERIFICATION"](): string;
     /**
       * `Invalid checkout parameters provided.`
       */
@@ -10750,13 +10914,13 @@ export const TypedTrans: {
         ["1"]: JSX.Element;
     }>>;
     /**
-      * `With the workspace creator's free account, every member can access up to <1>7 days<1> of version history.`
+      * `With the workspace creator's free account, every member can access up to <1>7 days</1> of version history.`
       */
     ["com.affine.history.confirm-restore-modal.free-plan-prompt.description"]: ComponentType<TypedTransProps<Readonly<{}>, {
         ["1"]: JSX.Element;
     }>>;
     /**
-      * `With the workspace creator's Pro account, every member enjoys the privilege of accessing up to <1>30 days<1> of version history.`
+      * `With the workspace creator's Pro account, every member enjoys the privilege of accessing up to <1>30 days</1> of version history.`
       */
     ["com.affine.history.confirm-restore-modal.pro-plan-prompt.description"]: ComponentType<TypedTransProps<Readonly<{}>, {
         ["1"]: JSX.Element;

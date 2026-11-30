@@ -1,10 +1,7 @@
 use anyhow::{Context, Result as AnyResult, anyhow, ensure};
 use sqlx::{Row, postgres::PgPoolOptions};
 
-use super::{
-  super::migrations::{RUNTIME_MIGRATIONS, migrate_runtime_tables},
-  *,
-};
+use super::{super::migrations::RUNTIME_MIGRATIONS, *};
 
 pub(super) fn pg_test_lock() -> &'static tokio::sync::Mutex<()> {
   &crate::runtime::migrations::DATABASE_TEST_LOCK
@@ -338,7 +335,7 @@ pub(super) async fn runtime_from_database_url() -> AnyResult<Option<BackendRunti
     .connect(&database_url)
     .await
     .context("connect postgres for backend runtime tests")?;
-  migrate_runtime_tables(&pool)
+  crate::runtime::migrations::migrate_all_tables(&pool)
     .await
     .map_err(|err| anyhow!(err.to_string()))?;
   sqlx::query(
@@ -1663,12 +1660,12 @@ async fn strict_blob_management_authorizes_inventory_and_denies_before_object_cl
 
   assert!(
     runtime
-      .list_managed_workspace_blobs_v1(member_id.into(), workspace_id.into())
+      .list_managed_workspace_blobs_v1(member_id.into(), workspace_id.into(), 1000, None)
       .await
       .is_err()
   );
   let inventory = runtime
-    .list_managed_workspace_blobs_v1(owner_id.into(), workspace_id.into())
+    .list_managed_workspace_blobs_v1(owner_id.into(), workspace_id.into(), 1000, None)
     .await
     .unwrap();
   assert_eq!(inventory.len(), 1);
@@ -1681,12 +1678,28 @@ async fn strict_blob_management_authorizes_inventory_and_denies_before_object_cl
   .execute(&pool)
   .await
   .unwrap();
-  assert!(
-    runtime
-      .list_managed_workspace_blobs_v1(owner_id.into(), workspace_id.into())
-      .await
-      .is_err()
-  );
+  let first_page = runtime
+    .list_managed_workspace_blobs_v1(owner_id.into(), workspace_id.into(), 1000, None)
+    .await
+    .unwrap();
+  let last_page = runtime
+    .list_managed_workspace_blobs_v1(
+      owner_id.into(),
+      workspace_id.into(),
+      1000,
+      Some(first_page.last().unwrap().key.clone()),
+    )
+    .await
+    .unwrap();
+  assert_eq!(first_page.len(), 1000);
+  assert_eq!(last_page.len(), 1);
+  assert_eq!(last_page[0].key, "managed-key");
+  let keys = first_page
+    .iter()
+    .chain(last_page.iter())
+    .map(|blob| &blob.key)
+    .collect::<std::collections::BTreeSet<_>>();
+  assert_eq!(keys.len(), 1001);
   sqlx::query("DELETE FROM blobs WHERE workspace_id=$1 AND key LIKE 'managed-cap-%'")
     .bind(workspace_id)
     .execute(&pool)
@@ -1705,7 +1718,7 @@ async fn strict_blob_management_authorizes_inventory_and_denies_before_object_cl
   );
   assert!(
     runtime
-      .list_managed_workspace_blobs_v1(owner_id.into(), workspace_id.into())
+      .list_managed_workspace_blobs_v1(owner_id.into(), workspace_id.into(), 1000, None)
       .await
       .unwrap()
       .is_empty()
@@ -2957,6 +2970,7 @@ async fn chat_routes_a_text_only_model_without_tool_definitions() -> AnyResult<(
       enabled: true,
       byok: CopilotByokRuntimeConfig::default(),
       providers: Default::default(),
+      managed_routes: Default::default(),
     },
     search: Default::default(),
     redis: Default::default(),
@@ -3061,7 +3075,10 @@ async fn chat_routes_a_text_only_model_without_tool_definitions() -> AnyResult<(
     let (_, slot, request, profiles, candidates, _) = runtime.prepare_copilot(input).await?;
     assert_eq!(slot.id, "chat.default");
     assert_eq!(profiles.len(), 1, "the stored key must be routed to");
-    assert!(!candidates.is_empty());
+    assert!(matches!(
+      &candidates,
+      crate::llm::route::AuthorizedRouteTargets::Byok(targets) if !targets.is_empty()
+    ));
     let tool_count = match &request {
       ExecutableRequest::Chat(chat) => chat.tools.len(),
       other => panic!("expected a chat request, got {other:?}"),

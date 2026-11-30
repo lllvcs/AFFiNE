@@ -14,8 +14,7 @@ impl PaymentRuntime {
          FROM provider_subscriptions
          WHERE provider_namespace=$1 AND target_type='user' AND target_id=$2
            AND recurring<>'lifetime' AND external_subscription_id IS NOT NULL
-           AND status IN ('active','trialing','past_due')
-           AND (period_end IS NULL OR period_end>clock_timestamp())
+           AND status NOT IN ('canceled','incomplete_expired')
          ORDER BY source_identity"#,
     )
     .bind(&namespace_key)
@@ -54,22 +53,27 @@ impl PaymentRuntime {
       });
     }
     if prepared != 0 {
-      let Some(mut connection) = PaymentConnection::try_acquire(&self.pool, resources.clone()).await? else {
+      let Some(connection) = PaymentConnection::try_acquire(&self.pool, resources.clone()).await? else {
         return Err(RuntimeError::invalid_state("payment_busy"));
       };
-      freeze_operation(
-        &mut connection,
-        &OperationIntent {
-          namespace: namespace.clone(),
-          operation_type: "account_delete_cancel".to_string(),
-          intent_id: format!("account-delete:{user_id}"),
-          resources,
-          target_type: Some("user".to_string()),
-          target_id: Some(user_id.to_string()),
-          steps,
-        },
-      )
-      .await?;
+      connection
+        .with_release(async |connection| {
+          freeze_operation(
+            connection,
+            &OperationIntent {
+              namespace: namespace.clone(),
+              operation_type: "account_delete_cancel".to_string(),
+              intent_id: format!("account-delete:{user_id}"),
+              resources,
+              target_type: Some("user".to_string()),
+              target_id: Some(user_id.to_string()),
+              steps,
+            },
+          )
+          .await?;
+          Ok(())
+        })
+        .await?;
     }
     Ok(json!({ "prepared": prepared }))
   }

@@ -35,7 +35,8 @@ export const listBlockHtmlAdapterMatcher: BlockHtmlAdapterMatcher = {
 
       const listNumber =
         typeof parentList.properties.start === 'number'
-          ? parentList.properties.start + parentList.children.indexOf(o.node)
+          ? parentList.properties.start +
+            HastUtils.getElementChildren(parentList).indexOf(o.node)
           : null;
       const firstElementChild = HastUtils.getElementChildren(o.node)[0];
       o.node = HastUtils.flatNodes(
@@ -133,6 +134,15 @@ export const listBlockHtmlAdapterMatcher: BlockHtmlAdapterMatcher = {
         // if true, add the list item to the list
       } else {
         // if false, create a new list
+        // a numbered list may not start at 1, e.g. when it continues after
+        // a code block, so keep its start number
+        const order = o.node.props.order;
+        const start =
+          o.node.props.type === 'numbered' &&
+          typeof order === 'number' &&
+          order > 1
+            ? order
+            : undefined;
         walkerContext.openNode(
           {
             type: 'element',
@@ -143,6 +153,7 @@ export const listBlockHtmlAdapterMatcher: BlockHtmlAdapterMatcher = {
                   ? 'list-style-type: none; padding-inline-start: 18px;'
                   : null,
               className: [o.node.props.type + '-list'],
+              ...(start ? { start } : {}),
             },
             children: [],
           },

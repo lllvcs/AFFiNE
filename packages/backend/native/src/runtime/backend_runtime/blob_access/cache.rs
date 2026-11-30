@@ -8,9 +8,10 @@ use std::{
 use affine_doc_loader::blob_refs::{MAX_SOURCE_BINARY_BYTES, live_blob_keys};
 use tokio::sync::{Mutex, OwnedSemaphorePermit, Semaphore};
 
-use super::{SourceIdentity, types::LoadedSource};
+use super::{SourceIdentity, blocking, types::LoadedSource};
 use crate::runtime::{
   RuntimeError, RuntimeResult, backend_runtime::permission::PermissionTelemetry, blob_ref_projection_error_code,
+  extract_workspace_avatar_keys,
 };
 
 const DEFAULT_MAX_BYTES: usize = 64 * 1024 * 1024;
@@ -138,15 +139,21 @@ impl BlobRefCache {
       self.remove_flight(&identity, &stamp, &flight).await;
       return Ok(keys);
     }
-    let Ok(_parse) = self.parse_slots.clone().acquire_owned().await else {
+    let Ok(permit) = self.parse_slots.clone().acquire_owned().await else {
       self.remove_flight(&identity, &stamp, &flight).await;
       return Err(RuntimeError::invalid_state("blob_ref_parse_unavailable"));
     };
     let workspace_root = identity.is_workspace_root();
-    let parsed = tokio::task::spawn_blocking(move || live_blob_keys(blob, workspace_root)).await;
-    drop(_parse);
-    let (keys, parser) = match parsed {
-      Ok(Ok((keys, parser))) => (Arc::<[Box<str>]>::from(keys), parser),
+    let parsed = blocking::spawn(permit, move || {
+      if workspace_root {
+        extract_workspace_avatar_keys(blob)
+      } else {
+        live_blob_keys(blob, false)
+      }
+    })
+    .await;
+    let keys = match parsed {
+      Ok(Ok(keys)) => Arc::<[Box<str>]>::from(keys),
       Ok(Err(error)) => {
         let reason = blob_ref_projection_error_code(error);
         self.remove_flight(&identity, &stamp, &flight).await;
@@ -159,7 +166,16 @@ impl BlobRefCache {
         return Err(RuntimeError::invalid_state("parse_task_failed"));
       }
     };
-    self.record("parse", parser.label()).await;
+    self
+      .record(
+        "parse",
+        if workspace_root {
+          "workspace_avatar"
+        } else {
+          "immutable"
+        },
+      )
+      .await;
     let result = confirm().await;
     if result.is_ok() {
       self
@@ -430,41 +446,79 @@ mod tests {
     assert_eq!(cache.generations().await, 0);
   }
 
-  #[tokio::test]
-  async fn concurrent_misses_share_one_parsed_result() {
-    let cache = Arc::new(BlobRefCache::with_limits(4096, 1, 1));
-    let source = loaded_source("stamp", "blob");
-    let confirmation_started = Arc::new(tokio::sync::Notify::new());
-    let release_confirmation = Arc::new(tokio::sync::Notify::new());
-    let left = {
-      let cache = Arc::clone(&cache);
-      let source = source.clone();
-      let confirmation_started = Arc::clone(&confirmation_started);
-      let release_confirmation = Arc::clone(&release_confirmation);
-      tokio::spawn(async move {
-        cache
-          .refs(source, || async {
-            confirmation_started.notify_one();
-            release_confirmation.notified().await;
-            Ok(())
+  #[test]
+  fn shared_parses_hold_capacity_through_cancellation() {
+    tokio::runtime::Builder::new_current_thread()
+      .enable_all()
+      .max_blocking_threads(1)
+      .build()
+      .unwrap()
+      .block_on(async {
+        let cache = Arc::new(BlobRefCache::with_limits(4096, 1, 1));
+        let source = loaded_source("stamp", "blob");
+        let confirmation_started = Arc::new(tokio::sync::Notify::new());
+        let release_confirmation = Arc::new(tokio::sync::Notify::new());
+        let left = {
+          let cache = Arc::clone(&cache);
+          let source = source.clone();
+          let confirmation_started = Arc::clone(&confirmation_started);
+          let release_confirmation = Arc::clone(&release_confirmation);
+          tokio::spawn(async move {
+            cache
+              .refs(source, || async {
+                confirmation_started.notify_one();
+                release_confirmation.notified().await;
+                Ok(())
+              })
+              .await
           })
+        };
+        confirmation_started.notified().await;
+        let right = {
+          let cache = Arc::clone(&cache);
+          let source = source.clone();
+          tokio::spawn(async move { cache.refs(source, || async { Ok(()) }).await })
+        };
+        tokio::task::yield_now().await;
+        assert_eq!(cache.flights().await, 1);
+        release_confirmation.notify_one();
+        let left = left.await.unwrap().unwrap();
+        let right = right.await.unwrap().unwrap();
+        assert!(Arc::ptr_eq(&left, &right));
+        assert!(cache.hit(&source.identity, &source.stamp).await.is_some());
+        assert_eq!(cache.flights().await, 0);
+        let (release_worker, blocked_worker) = std::sync::mpsc::channel();
+        let (worker_started, worker_entered) = tokio::sync::oneshot::channel();
+        let worker = tokio::task::spawn_blocking(move || {
+          worker_started.send(()).unwrap();
+          blocked_worker.recv().unwrap();
+        });
+        worker_entered.await.unwrap();
+        let cancelled = {
+          let cache = Arc::clone(&cache);
+          tokio::spawn(async move {
+            cache
+              .refs(loaded_source("cancelled", "other-blob"), || async { Ok(()) })
+              .await
+          })
+        };
+        tokio::time::timeout(Duration::from_secs(1), async {
+          while cache.parse_slots.available_permits() != 0 {
+            tokio::task::yield_now().await;
+          }
+        })
+        .await
+        .unwrap();
+        cancelled.abort();
+        assert!(cancelled.await.unwrap_err().is_cancelled());
+        assert!(cache.parse_slots.clone().try_acquire_owned().is_err());
+        release_worker.send(()).unwrap();
+        worker.await.unwrap();
+        let _permit = tokio::time::timeout(Duration::from_secs(1), cache.parse_slots.clone().acquire_owned())
           .await
-      })
-    };
-    confirmation_started.notified().await;
-    let right = {
-      let cache = Arc::clone(&cache);
-      let source = source.clone();
-      tokio::spawn(async move { cache.refs(source, || async { Ok(()) }).await })
-    };
-    tokio::task::yield_now().await;
-    assert_eq!(cache.flights().await, 1);
-    release_confirmation.notify_one();
-    let left = left.await.unwrap().unwrap();
-    let right = right.await.unwrap().unwrap();
-    assert!(Arc::ptr_eq(&left, &right));
-    assert!(cache.hit(&source.identity, &source.stamp).await.is_some());
-    assert_eq!(cache.flights().await, 0);
+          .unwrap()
+          .unwrap();
+      });
   }
 
   #[tokio::test]
@@ -530,5 +584,81 @@ mod tests {
     release_confirmation.notify_one();
     first_task.await.unwrap().unwrap();
     assert_eq!(cache.flights().await, 0);
+  }
+
+  #[tokio::test]
+  async fn large_workspace_root_doc_extracts_avatar_keys() {
+    let root = Doc::with_client(1);
+    let mut meta = root.get_or_create_map("meta").unwrap();
+    meta
+      .insert("avatar".to_string(), Any::String("synthetic-avatar-key".to_string()))
+      .unwrap();
+    let mut pages = root.create_array().unwrap();
+    let title_padding = "t".repeat(900);
+    for index in 0..1_200 {
+      let mut page = root.create_map().unwrap();
+      page
+        .insert("id".to_string(), Any::String(format!("synthetic-page-{index:04}")))
+        .unwrap();
+      page
+        .insert(
+          "title".to_string(),
+          Any::String(format!("Synthetic Page {index:04} {title_padding}")),
+        )
+        .unwrap();
+      pages.push(page).unwrap();
+    }
+    meta.insert("pages".to_string(), pages).unwrap();
+    let complete_blob = root.encode_update_v1().unwrap();
+    assert!(complete_blob.len() > 1024 * 1024);
+
+    let peer = Doc::with_client(42);
+    let mut peer_meta = peer.get_or_create_map("meta").unwrap();
+    peer_meta
+      .insert("name".to_string(), Any::String("missing-prefix".to_string()))
+      .unwrap();
+    let state = peer.get_state_vector();
+    peer_meta
+      .insert("avatar".to_string(), Any::String("pending-avatar".to_string()))
+      .unwrap();
+    let delta = peer.encode_state_as_update_v1(&state).unwrap();
+    let incomplete_blob = y_octo::merge_updates_v1([complete_blob.as_slice(), delta.as_slice()])
+      .unwrap()
+      .encode_v1()
+      .unwrap();
+    assert!(incomplete_blob.len() > 1024 * 1024);
+
+    let read_doc = y_octo::ReadDoc::from_update_v1_with_limits(
+      incomplete_blob.clone(),
+      crate::doc::WORKSPACE_LIFECYCLE_MIGRATION_READ_LIMITS,
+    )
+    .unwrap();
+    assert!(read_doc.is_incomplete());
+
+    let tiny_limits = y_octo::ReadLimits {
+      max_structs: 1,
+      ..y_octo::ReadLimits::default()
+    };
+    assert_eq!(
+      crate::runtime::extract_workspace_avatar_keys_with_limits(incomplete_blob.clone(), tiny_limits),
+      Err(crate::runtime::BlobRefProjectionError::Unsupported)
+    );
+
+    let cache = BlobRefCache::with_limits(4096, 1, 2);
+    for (stamp, blob) in [("complete", complete_blob), ("incomplete", incomplete_blob)] {
+      let source = LoadedSource {
+        identity: SourceIdentity::CurrentDoc {
+          workspace_id: "synthetic-workspace".to_string(),
+          doc_id: "synthetic-workspace".to_string(),
+        },
+        stamp: stamp.to_string(),
+        blob,
+      };
+      let refs = cache.refs(source, || async { Ok(()) }).await.unwrap();
+      assert_eq!(
+        refs.iter().map(AsRef::as_ref).collect::<Vec<&str>>(),
+        ["synthetic-avatar-key"]
+      );
+    }
   }
 }

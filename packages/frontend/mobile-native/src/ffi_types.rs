@@ -22,6 +22,16 @@ pub struct DocRecord {
 }
 
 #[derive(uniffi::Record)]
+pub struct DocDiff {
+  pub doc_id: String,
+  // base64 encoded data
+  pub missing: String,
+  // base64 encoded data
+  pub state: String,
+  pub timestamp: i64,
+}
+
+#[derive(uniffi::Record)]
 pub struct DocClock {
   pub doc_id: String,
   pub timestamp: i64,
@@ -83,8 +93,8 @@ impl TryFrom<DocClock> for NbDocClock {
 #[derive(uniffi::Record)]
 pub struct Blob {
   pub key: String,
-  // base64 encoded data; on mobile large blobs this is a file-path token prefixed
-  // with "__AFFINE_BLOB_FILE__:"
+  // base64 encoded data; on mobile large blobs this is a file-path token
+  // prefixed with "__AFFINE_BLOB_FILE__:"
   pub data: String,
   pub mime: String,
   pub size: i64,

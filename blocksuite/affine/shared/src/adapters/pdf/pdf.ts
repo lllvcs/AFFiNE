@@ -1004,6 +1004,9 @@ export class PdfAdapter extends BaseAdapter<PdfAdapterFile> {
   private async _createPdfBlob(
     docDefinition: TDocumentDefinitions
   ): Promise<Blob> {
+    // Fonts are resolved before this point: pdfmake never calls back when it
+    // fails to fetch a font URL. `ensurePdfFontsReady` puts both the family
+    // dictionary and the font bytes into pdfMake itself (same-origin first).
     return new Promise((resolve, reject) => {
       try {
         const pdfDocGenerator = pdfMake.createPdf(docDefinition);

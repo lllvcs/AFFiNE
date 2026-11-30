@@ -89,7 +89,7 @@ pub(super) fn required_scope_expansion(
 }
 
 pub(super) struct PaymentConnection {
-  connection: PoolConnection<Postgres>,
+  connection: Option<PoolConnection<Postgres>>,
   scopes: Vec<PaymentScope>,
 }
 
@@ -108,6 +108,7 @@ impl PaymentConnection {
       .await
       .map_err(|error| RuntimeError::database("acquire dedicated payment connection", error))?;
     connection.close_on_drop();
+    let mut acquired_any = false;
     for scope in &scopes {
       let acquired: bool = sqlx::query_scalar("SELECT pg_try_advisory_lock($1)")
         .bind(scope.advisory_key())
@@ -115,29 +116,71 @@ impl PaymentConnection {
         .await
         .map_err(|error| RuntimeError::database("acquire payment session lock", error))?;
       if !acquired {
+        if acquired_any {
+          let _ = sqlx::query("SELECT pg_advisory_unlock_all()")
+            .execute(&mut *connection)
+            .await;
+        }
+        let _ = connection.close().await;
         return Ok(None);
       }
+      acquired_any = true;
     }
-    Ok(Some(Self { connection, scopes }))
+    Ok(Some(Self {
+      connection: Some(connection),
+      scopes,
+    }))
   }
 
   pub(super) fn scopes(&self) -> &[PaymentScope] {
     &self.scopes
   }
 
-  pub(super) async fn reacquire_with(self, pool: &PgPool, required: Vec<PaymentScope>) -> RuntimeResult<Option<Self>> {
+  pub(super) async fn with_release<T>(
+    mut self,
+    work: impl AsyncFnOnce(&mut PaymentConnection) -> RuntimeResult<T>,
+  ) -> RuntimeResult<T> {
+    let result = work(&mut self).await;
+    let _ = self.release().await;
+    result
+  }
+
+  pub(super) async fn release_locks(&mut self) -> RuntimeResult<()> {
+    let Some(mut connection) = self.connection.take() else {
+      return Ok(());
+    };
+    let unlock_res = sqlx::query("SELECT pg_advisory_unlock_all()")
+      .execute(&mut *connection)
+      .await;
+    let _ = connection.close().await;
+    unlock_res
+      .map(|_| ())
+      .map_err(|error| RuntimeError::database("release payment session locks", error))
+  }
+
+  pub(super) async fn release(mut self) -> RuntimeResult<()> {
+    self.release_locks().await
+  }
+
+  pub(super) async fn reacquire_with(&mut self, pool: &PgPool, required: Vec<PaymentScope>) -> RuntimeResult<bool> {
     let scopes = self.scopes.iter().cloned().chain(required).collect::<Vec<_>>();
-    drop(self);
-    Self::try_acquire(pool, scopes).await
+    self.release_locks().await?;
+    if let Some(reacquired) = Self::try_acquire(pool, scopes).await? {
+      self.connection = reacquired.connection;
+      self.scopes = reacquired.scopes;
+      Ok(true)
+    } else {
+      Ok(false)
+    }
   }
 
   pub(super) fn connection(&mut self) -> &mut sqlx::PgConnection {
-    &mut self.connection
+    self.connection.as_deref_mut().expect("payment connection is active")
   }
 
   pub(super) async fn begin(&mut self) -> RuntimeResult<Transaction<'_, Postgres>> {
     self
-      .connection
+      .connection()
       .begin()
       .await
       .map_err(|error| RuntimeError::database("begin payment transaction", error))

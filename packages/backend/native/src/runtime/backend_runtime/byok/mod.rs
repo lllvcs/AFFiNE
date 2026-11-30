@@ -9,4 +9,4 @@ pub(super) use profile::{
 };
 use profile::{envelope_key, require_text};
 
-use super::{RuntimeError, RuntimeResult, backend_provider, executable_protocol, token_hash};
+use super::{RuntimeError, RuntimeResult, token_hash};
