@@ -2037,6 +2037,9 @@ export class SpaceSyncGateway
     const intent = message.intent === 'create' ? 'create' : 'update';
     let permissionGeneration: number | undefined;
     if (intent === 'update') {
+      if (!this.hasActiveDocSubscription(client, spaceType, spaceId, docId)) {
+        throw new NotInSpace({ spaceId });
+      }
       if (
         !this.hasActiveDocAction(
           client,
@@ -2071,9 +2074,9 @@ export class SpaceSyncGateway
         spaceType === SpaceType.Workspace
           ? await this.runtime.getSyncPermissionGenerationV1(spaceId)
           : 0;
-    } else {
-      throw new NotInSpace({ spaceId });
     }
+    // An explicit `create` from a batch client needs no subscription and no
+    // generation: the storage adapter creates the document itself.
     const { timestamp, created } = await adapter
       .push(
         spaceId,
