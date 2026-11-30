@@ -4,7 +4,7 @@
 >
 > 从这些记录里提炼出的**规则**在 [`DEVELOP_SKILL.MD`](./DEVELOP_SKILL.MD)（英文，面向 agent）。配置与部署**用法**见 [`README.zh-CN.md`](./README.zh-CN.md)。
 
-- 基线：上游 AFFiNE 源码，版本 `0.27.5`，分支 `canary`
+- 基线：上游 AFFiNE `canary` 分支的 `7e27087a53`，于 2026-12-01 合并（下文中的 `0.27.5` 是协议变更的历史版本，不是当前基线）
 - 镜像：`ghcr.io/lllvcs/affine`（构建产物）→ `lvcs/affine`（发布产物）
 - 本机没有 docker、也没有旧客户端：协议层与端到端行为**只能在部署实例上验证**
 

@@ -14,7 +14,8 @@ description: Use when developing on the AFFiNE self-hosted fork (config, auth, s
 > Written as rules: **do X → because Y → verify with Z.** Each one is
 > self-contained; read the rule you need, not the file.
 
-- Baseline: upstream AFFiNE source at version `0.27.5`, branch `canary`
+- Baseline: upstream AFFiNE `canary` at `7e27087a53`, merged 2026-12-01 (the
+  `0.27.5` mentions below are the protocol-change history, not the baseline)
 - Images: `ghcr.io/lllvcs/affine` (build artifact) → `lvcs/affine` (published)
 - Docker **is** available on this machine, inside WSL (`wsl -d Ubuntu-24.04`,
   user `lvcs`, Docker 29.x, compose v5). Windows reaches a published container

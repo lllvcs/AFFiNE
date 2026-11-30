@@ -10,7 +10,8 @@
 > Configuration and deployment *usage* live in
 > [`README.md`](./README.md) / [`README.zh-CN.md`](./README.zh-CN.md).
 
-- Baseline: upstream AFFiNE source at version `0.27.5`, branch `canary`
+- Baseline: upstream AFFiNE `canary` at `7e27087a53`, merged 2026-12-01 (the
+  `0.27.5` mentions below are the protocol-change history, not the baseline)
 - Images: `ghcr.io/lllvcs/affine` (built) → `lvcs/affine` (published)
 - Docker **is** available here, inside WSL: `wsl -d Ubuntu-24.04 -e docker …`
   (user `lvcs`, Docker 29.x, compose v5). A published container port is reachable
