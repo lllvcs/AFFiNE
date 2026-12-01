@@ -44,6 +44,7 @@ description: Use when developing on the AFFiNE self-hosted fork (config, auth, s
 | R14 Match the error string you actually receive | a mapping/guard never fires in production |
 | R15 An empty list has to explain itself | a helper returns nothing and nobody knows why |
 | R16 A capability gap must not delete a feature | a route demands more than the feature needs |
+| R17 Recreate the migration job on upgrade | schema columns/tables are missing after an image update |
 
 ---
 
@@ -356,6 +357,25 @@ model that declares tool calling (the definitions must survive) and once without
 (it must be retried with an empty tool list) — against a real database, no
 provider involved. The run prints
 `[affine-copilot] no tool-capable model for chat.default: retried without tool definitions …`.
+
+---
+
+## R17. Recreate the one-shot migration job on upgrade
+
+**Do.** After pulling/rebuilding the image, run
+`docker compose up -d --force-recreate affine_migration` (or
+`docker compose run --rm affine_migration`) **before** `docker compose up -d`.
+A plain `up -d` leaves the already-exited migration container alone, so new
+Prisma migrations and the native runtime tables are never applied.
+
+**Because.** The server no longer mutates the schema at startup. A new native
+module then queries columns such as `page.lifecycle_state` and tables such as
+`runtime_doc_creators` that only the predeploy job creates, and every GraphQL
+and WebSocket request fails with `internal_server_error` while the UI shows
+`this.scope.props is undefined` while rendering a half-initialised workspace.
+
+**Verify.** The migration container exits 0, and the server log has no
+`does not exist` schema errors.
 
 ---
 

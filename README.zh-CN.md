@@ -321,8 +321,15 @@ AFFINE_AUTH_SIGN_IN_PASSWORD=false AFFINE_AUTH_SIGN_IN_MAGIC_LINK=false AFFINE_A
 ## 5. 升级
 
 1. `docker compose pull`（或为你自己的改动重新构建镜像）。
-2. `docker compose up -d`——迁移会自动执行。
-3. 看服务端日志前 30 行：迁移任务必须跑完，并且服务端会为你的 `server.externalUrl` 打印 `recognized as …`。
+2. 用新镜像重建一次性迁移任务：`docker compose up -d --force-recreate affine_migration`
+   （或 `docker compose run --rm affine_migration`）。单纯 `docker compose up -d`
+   **不会**重新运行一个已经成功退出过的迁移容器。
+3. `docker compose up -d`。服务端会等迁移任务完成。
+4. 看服务端日志前 30 行：迁移任务必须跑完，并且服务端会为你的 `server.externalUrl` 打印 `recognized as …`。
+
+如果日志里出现 `column page.lifecycle_state does not exist` 或
+`relation "runtime_doc_creators" does not exist`，说明数据库还是旧镜像的表结构：
+重做第 2 步并重启 `affine_server`。
 
 `config.json` 的改动重启后生效；环境变量的改动一律需要重启。
 
@@ -336,7 +343,7 @@ git merge upstream/canary          # 解决冲突后跑一遍 §7 里的检查
 git push origin canary
 ```
 
-最近一次同步：上游 `0b69a6d`（22 个提交——依赖升级，含 Electron 41 / eslint 10 / esbuild 0.28 / nodemailer 10 / dompurify 3.4.16 等安全更新，m4a 音频切片、transcript 截断、blob 读缓存与同步时序，`packages/frontend/native` 的 obsidian/onenote 导入器重写，以及 latex/katex 0.18）。合并无冲突：双方只碰到 `packages/backend/native/index.d.ts`、`packages/backend/server/src/native.ts`、Electron 的 `package.json` 和两个 `i18n` 资源文件，且改动区域互不重叠。
+最近一次同步：上游 `7e27087a53`（123 个提交——新的文档生命周期与同步库存协议、`llm_adapter` 0.4 API、支付与鉴权改动，以及大量编辑器修复）。这次合并需要解决同步网关、BYOK/probe 与 copilot runtime、PDF 字体解析和镜像工作流中的冲突；细节见合并提交 `2b3eb7816b`。
 
 会动到 `yarn.lock` 的同步之后需要跑 `yarn install`。
 

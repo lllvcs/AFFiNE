@@ -475,9 +475,17 @@ it cannot end up pointing at a non-image artifact.
 ## 5. Upgrading
 
 1. `docker compose pull` (or rebuild an image for your own changes).
-2. `docker compose up -d` — migrations run automatically.
-3. Watch the first ~30 lines of the server log: the migration job must finish and
+2. Recreate the one-shot migration job with the new image:
+   `docker compose up -d --force-recreate affine_migration` (or
+   `docker compose run --rm affine_migration`). A plain `docker compose up -d`
+   will **not** re-run a migration container that already exited successfully.
+3. `docker compose up -d`. The server waits for the migration job to complete.
+4. Watch the first ~30 lines of the server log: the migration job must finish and
    the server must print `recognized as …` for your `server.externalUrl`.
+
+If the server log contains `column page.lifecycle_state does not exist` or
+`relation "runtime_doc_creators" does not exist`, the schema is from the old
+image: re-run step 2 and restart `affine_server`.
 
 Changes to `config.json` are picked up on restart; environment variables always
 need a restart.
@@ -493,14 +501,11 @@ git merge upstream/canary          # resolve, then run the checks in §7
 git push origin canary
 ```
 
-Last synced: upstream `0b69a6d` (22 commits — a dependency bump with the
-Electron 41 / eslint 10 / esbuild 0.28 / nodemailer 10 / dompurify 3.4.16
-security bumps, audio-slice handling for m4a, transcript truncation, blob read
-cache and sync timing, the obsidian/onenote importer rework in
-`packages/frontend/native`, and the latex/katex 0.18 bump). It merged without
-conflicts; the only shared files were `packages/backend/native/index.d.ts`,
-`packages/backend/server/src/native.ts`, the Electron `package.json` and the two
-`i18n` resource files, and the two sides touched different regions of each.
+Last synced: upstream `7e27087a53` (123 commits — a new workspace document
+lifecycle and sync inventory protocol, the `llm_adapter` 0.4 API, payment and
+auth changes, and many editor fixes). The merge needed conflict resolution in
+the sync gateway, the BYOK/probe and copilot runtime, the PDF font resolver and
+the image workflows; see the merge commit `2b3eb7816b` for the details.
 
 `yarn install` is required after a sync that moves `yarn.lock`.
 

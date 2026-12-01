@@ -32,11 +32,21 @@ export class WorkspaceRepositoryService extends Service {
   });
 
   closeFlavour(flavour: string) {
-    for (const [key, { obj }] of this.pool.objects) {
-      if (obj.flavour === flavour) {
-        this.pool.objects.delete(key);
-        obj.scope.dispose();
+    for (const [key, ref] of this.pool.objects) {
+      if (ref.obj.flavour !== flavour) {
+        continue;
       }
+      // A live reference still owns this scope (the open page, for example).
+      // Disposing it here leaves that reference with a disposed provider whose
+      // cache was cleared; the next `Workspace` entity then gets a
+      // `WorkspaceScope` created without props and dies on
+      // `this.scope.props.openOptions`. Leave it to the pool's normal GC when
+      // the last reference is released.
+      if (ref.rc > 0) {
+        continue;
+      }
+      this.pool.objects.delete(key);
+      ref.obj.scope.dispose();
     }
   }
 
